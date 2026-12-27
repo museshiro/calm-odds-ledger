@@ -81,7 +81,8 @@ def log(msg: str) -> None:
     print(f"[{stamp}] {msg}", flush=True)
 
 
-def http_json(url: str, *, key: str | None = None, payload=None, timeout=25):
+def http_json(url: str, *, key: str | None = None, payload=None, timeout=25,
+              attempts=None):
     data = None if payload is None else json.dumps(payload).encode()
     # gzip matters: uncompressed instrument pages die mid-body (~32KB in).
     headers = {"Accept": "application/json", "User-Agent": USER_AGENT,
@@ -93,7 +94,8 @@ def http_json(url: str, *, key: str | None = None, payload=None, timeout=25):
     # predicted.gg drops connections mid-body now and then; retry reads
     # freely and writes once (the client_order_id is unchanged, so a
     # retried order cannot double-fill under a new id).
-    attempts = 4 if data is None else 2
+    if attempts is None:
+        attempts = 4 if data is None else 2
     last_exc: Exception | None = None
     for attempt in range(attempts):
         req = urllib.request.Request(url, data=data, headers=headers,
@@ -196,10 +198,15 @@ class Bot:
         # Chunked: one giant books response keeps dying mid-body
         # (IncompleteRead every cycle from 19:16 WIB 27 Dec 2026).
         docs = []
-        for i in range(0, len(tokens), 10):
-            docs += http_json(CLOB_BOOKS,
-                              payload=[{"token_id": t}
-                                       for t in tokens[i:i + 10]])
+        for i in range(0, len(tokens), 5):
+            chunk = tokens[i:i + 5]
+            try:
+                # Read-only POST: retry freely, and a dead chunk only
+                # loses those prices this cycle, never the whole cycle.
+                docs += http_json(CLOB_BOOKS, attempts=4,
+                                  payload=[{"token_id": t} for t in chunk])
+            except Exception as exc:
+                log(f"books chunk skipped ({len(chunk)} tokens): {exc}")
         for doc in docs:
             bids = [float(x["price"]) for x in doc.get("bids") or []]
             asks = [float(x["price"]) for x in doc.get("asks") or []]
