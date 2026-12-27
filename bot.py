@@ -193,7 +193,14 @@ class Bot:
         if not tokens:
             return {}
         out = {}
-        for doc in http_json(CLOB_BOOKS, payload=[{"token_id": t} for t in tokens]):
+        # Chunked: one giant books response keeps dying mid-body
+        # (IncompleteRead every cycle from 19:16 WIB 27 Dec 2026).
+        docs = []
+        for i in range(0, len(tokens), 10):
+            docs += http_json(CLOB_BOOKS,
+                              payload=[{"token_id": t}
+                                       for t in tokens[i:i + 10]])
+        for doc in docs:
             bids = [float(x["price"]) for x in doc.get("bids") or []]
             asks = [float(x["price"]) for x in doc.get("asks") or []]
             if bids and asks:
