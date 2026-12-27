@@ -56,11 +56,14 @@ MAX_NOTIONAL_USD = 1_200.0
 MAX_LOSS_PER_POSITION_USD = 260.0
 MIN_ORDER_USD = 250.0
 MAX_ENTRIES_PER_DAY = 4
-DAILY_LOSS_BRAKE_USD = -60.0
-DAILY_PROFIT_LOCK_USD = 80.0
-TAKE_PROFIT = 0.025          # price points above entry
-TAKE_PROFIT_CEILING = 0.965  # or this absolute price, whichever first
-STOP_LOSS = 0.06             # price points below entry
+# Venue fees measured live ~0.77% of notional per order, so a round trip
+# costs ~1.5% plus spread: take-profit must clear that, and the daily
+# brakes must sit wider than one day's entry fees + spread marks.
+DAILY_LOSS_BRAKE_USD = -160.0
+DAILY_PROFIT_LOCK_USD = 140.0
+TAKE_PROFIT = 0.04           # price points above entry
+TAKE_PROFIT_CEILING = 0.97   # or this absolute price, whichever first
+STOP_LOSS = 0.07             # price points below entry
 FLATTEN_BEFORE_DEADLINE_SEC = 6 * 3600
 EXIT_COOLDOWN_SEC = 6 * 3600
 POLL_SEC = max(30, int(os.environ.get("POLL_INTERVAL_SEC", "120")))
